@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-only user preferences and study settings synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional display name.",
+          "maxLength": 100
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["obsidian", "parchment", "moss", "dusk"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "hi", "te"]
+        },
+        "userGender": {
+          "type": "string",
+          "enum": ["male", "female"]
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["practice", "standard", "viva"]
+        },
+        "bilingualTerms": {
+          "type": "boolean"
+        },
+        "coachingStyle": {
+          "type": "string",
+          "enum": ["mentor", "rival", "examiner"]
+        },
+        "voiceId": {
+          "type": "string",
+          "enum": ["auto", "Charon", "Fenrir", "Puck", "Kore", "Aoede", "Zephyr"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "theme", "language", "difficulty", "bilingualTerms", "coachingStyle", "voiceId", "updatedAt"]
+    },
+    "SavedBoss": {
+      "title": "SavedBoss",
+      "description": "A user-owned Socratic RPG Boss and editable grading rubric.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "boss_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "source_title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "hi", "te"]
+        },
+        "user_gender": {
+          "type": "string",
+          "enum": ["male", "female"]
+        },
+        "boss_name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "boss_title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "persona_prompt": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "opening_riddle": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "max_hp": {
+          "type": "integer"
+        },
+        "art_key": {
+          "type": "string",
+          "enum": ["entropy", "cell", "scholar"]
+        },
+        "rubric_concepts": {
+          "type": "array",
+          "description": "Bounded list of up to 8 rubric concepts."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "boss_id",
+        "created_at",
+        "source_title",
+        "language",
+        "boss_name",
+        "boss_title",
+        "persona_prompt",
+        "opening_riddle",
+        "max_hp",
+        "art_key",
+        "rubric_concepts",
+        "updatedAt"
+      ]
+    },
+    "SavedBattle": {
+      "title": "SavedBattle",
+      "description": "An immutable completed battle scorecard owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "battle_id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mastery_percent": {
+          "type": "integer"
+        },
+        "weak_concepts": {
+          "type": "array"
+        },
+        "battle": {
+          "type": "object"
+        },
+        "boss": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "battle_id",
+        "mastery_percent",
+        "weak_concepts",
+        "battle",
+        "boss",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only preferences and study configuration document."
+    },
+    "/users/{userId}/bosses/{bossId}": {
+      "schema": { "$ref": "#/entities/SavedBoss" },
+      "description": "Owner-only saved Bosses and rubrics."
+    },
+    "/users/{userId}/battles/{battleId}": {
+      "schema": { "$ref": "#/entities/SavedBattle" },
+      "description": "Owner-only completed battle scorecards."
+    }
+  }
+}

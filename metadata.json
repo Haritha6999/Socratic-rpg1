@@ -1,0 +1,6 @@
+{
+  "name": "Socratic RPG: The Living Boss Battle",
+  "description": "Turn study notes and PDFs into real-time voice-and-vision RPG Boss Battles powered by Gemini. Defend your reasoning, show live sketches, and master concepts across English, Hindi, and Telugu.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

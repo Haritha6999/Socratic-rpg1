@@ -1,0 +1,181 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidTheme(val) {
+      return val is string && val in ['obsidian', 'parchment', 'moss', 'dusk'];
+    }
+
+    function isValidLang(val) {
+      return val is string && val in ['en', 'hi', 'te'];
+    }
+
+    function isValidGender(val) {
+      return val is string && val in ['male', 'female'];
+    }
+
+    function isValidDifficulty(val) {
+      return val is string && val in ['practice', 'standard', 'viva'];
+    }
+
+    function isValidCoaching(val) {
+      return val is string && val in ['mentor', 'rival', 'examiner'];
+    }
+
+    function isValidVoice(val) {
+      return val is string && val in ['auto', 'Charon', 'Fenrir', 'Puck', 'Kore', 'Aoede', 'Zephyr'];
+    }
+
+    function isValidArtKey(val) {
+      return val is string && val in ['entropy', 'cell', 'scholar'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'theme', 'language', 'difficulty', 'bilingualTerms',
+          'coachingStyle', 'voiceId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'theme', 'language', 'userGender',
+          'difficulty', 'bilingualTerms', 'coachingStyle', 'voiceId', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && isValidTheme(data.theme)
+        && isValidLang(data.language)
+        && (!('userGender' in data) || isValidGender(data.userGender))
+        && isValidDifficulty(data.difficulty)
+        && data.bilingualTerms is bool
+        && isValidCoaching(data.coachingStyle)
+        && isValidVoice(data.voiceId)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBoss(data, userId, bossId) {
+      return data.keys().hasAll([
+          'ownerId', 'boss_id', 'created_at', 'source_title', 'language',
+          'boss_name', 'boss_title', 'persona_prompt', 'opening_riddle',
+          'max_hp', 'art_key', 'rubric_concepts', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'boss_id', 'created_at', 'source_title', 'language',
+          'user_gender', 'is_weak_spot_rematch', 'boss_name', 'boss_title',
+          'persona_prompt', 'opening_riddle', 'max_hp', 'art_key',
+          'rubric_concepts', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.boss_id is string && data.boss_id == bossId && isValidId(data.boss_id)
+        && data.created_at is string && data.created_at.size() <= 64
+        && data.source_title is string && data.source_title.size() >= 1 && data.source_title.size() <= 120
+        && isValidLang(data.language)
+        && (!('user_gender' in data) || isValidGender(data.user_gender))
+        && (!('is_weak_spot_rematch' in data) || data.is_weak_spot_rematch is bool)
+        && data.boss_name is string && data.boss_name.size() >= 1 && data.boss_name.size() <= 80
+        && data.boss_title is string && data.boss_title.size() <= 120
+        && data.persona_prompt is string && data.persona_prompt.size() <= 1000
+        && data.opening_riddle is string && data.opening_riddle.size() <= 600
+        && data.max_hp is int && data.max_hp >= 1 && data.max_hp <= 500
+        && isValidArtKey(data.art_key)
+        && data.rubric_concepts is list
+        && data.rubric_concepts.size() >= 1
+        && data.rubric_concepts.size() <= 8
+        && data.rubric_concepts[0] is map
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBattleRecord(data, userId, battleId) {
+      return data.keys().hasAll([
+          'ownerId', 'battle_id', 'mastery_percent', 'weak_concepts',
+          'battle', 'boss', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'battle_id', 'mastery_percent', 'weak_concepts',
+          'battle', 'boss', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.battle_id is string && data.battle_id == battleId && isValidId(data.battle_id)
+        && data.mastery_percent is int && data.mastery_percent >= 0 && data.mastery_percent <= 100
+        && data.weak_concepts is list && data.weak_concepts.size() <= 10
+        && (data.weak_concepts.size() == 0 || data.weak_concepts[0] is string)
+        && data.battle is map
+        && data.boss is map
+        && data.createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'theme', 'language', 'userGender',
+          'difficulty', 'bilingualTerms', 'coachingStyle', 'voiceId', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /bosses/{bossId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(bossId);
+        allow list: if isSignedIn() && request.auth.uid == userId && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bossId)
+          && isValidBoss(incoming(), userId, bossId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bossId)
+          && isValidBoss(incoming(), userId, bossId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().boss_id == existing().boss_id
+          && incoming().created_at == existing().created_at
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'source_title', 'language', 'user_gender', 'is_weak_spot_rematch',
+            'boss_name', 'boss_title', 'persona_prompt', 'opening_riddle',
+            'max_hp', 'art_key', 'rubric_concepts', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(bossId);
+      }
+
+      match /battles/{battleId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(battleId);
+        allow list: if isSignedIn() && request.auth.uid == userId && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(battleId)
+          && isValidBattleRecord(incoming(), userId, battleId);
+        // Completed battle scorecards are immutable once saved
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(battleId);
+      }
+    }
+  }
+}
