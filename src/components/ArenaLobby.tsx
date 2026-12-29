@@ -6,6 +6,7 @@ import {
   type BossVoiceId,
   type CoachingStyle,
   type DifficultyMode,
+  type ReadingLevel,
 } from "../../shared/types.ts";
 import { BattleSettingsBar } from "./BattleSettingsBar.tsx";
 import { BossPortrait } from "./BossPortrait.tsx";
@@ -19,6 +20,8 @@ interface ArenaLobbyProps {
   onBilingualChange: (enabled: boolean) => void;
   coachingStyle: CoachingStyle;
   onCoachingStyleChange: (style: CoachingStyle) => void;
+  readingLevel: ReadingLevel;
+  onReadingLevelChange: (level: ReadingLevel) => void;
   voiceId: BossVoiceId;
   onVoiceIdChange: (voiceId: BossVoiceId) => void;
   error: string | null;
@@ -37,6 +40,8 @@ export const ArenaLobby: React.FC<ArenaLobbyProps> = ({
   onBilingualChange,
   coachingStyle,
   onCoachingStyleChange,
+  readingLevel,
+  onReadingLevelChange,
   voiceId,
   onVoiceIdChange,
   error,
@@ -76,6 +81,8 @@ export const ArenaLobby: React.FC<ArenaLobbyProps> = ({
           onBilingualChange={onBilingualChange}
           coachingStyle={coachingStyle}
           onCoachingStyleChange={onCoachingStyleChange}
+          readingLevel={readingLevel}
+          onReadingLevelChange={onReadingLevelChange}
           voiceId={voiceId}
           onVoiceIdChange={onVoiceIdChange}
         />

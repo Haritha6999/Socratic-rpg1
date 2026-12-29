@@ -6,6 +6,8 @@ export type DifficultyMode = "practice" | "standard" | "viva";
 
 export type CoachingStyle = "mentor" | "rival" | "examiner";
 
+export type ReadingLevel = "kids" | "school" | "exam";
+
 export type BossVoiceId =
   | "auto"
   | "Charon"
@@ -84,8 +86,25 @@ export interface StudyGuide {
   boss_id: string;
   language: LanguageCode;
   bilingual_terms: boolean;
+  reading_level?: ReadingLevel;
   overview: string;
   lessons: ConceptLesson[];
+  generated_at: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+}
+
+export interface WarmupQuiz {
+  boss_id: string;
+  language: LanguageCode;
+  reading_level: ReadingLevel;
+  questions: QuizQuestion[];
   generated_at: string;
 }
 
@@ -107,6 +126,7 @@ export interface BattleState {
   difficulty?: DifficultyMode;
   bilingual_terms?: boolean;
   coaching_style?: CoachingStyle;
+  reading_level?: ReadingLevel;
   voice_id?: BossVoiceId;
   hints_used?: number;
   status: BattleStatus;
@@ -234,6 +254,27 @@ export const COACHING_STYLE_META: Record<
   examiner: {
     label: "Examiner",
     description: "Crisp, formal viva-style scrutiny.",
+  },
+};
+
+export const READING_LEVEL_META: Record<
+  ReadingLevel,
+  { label: string; shortLabel: string; description: string }
+> = {
+  kids: {
+    label: "Kids",
+    shortLabel: "Kids",
+    description: "Simple everyday words and fun examples (ages 8–12).",
+  },
+  school: {
+    label: "School",
+    shortLabel: "School",
+    description: "Clear middle/high school explanations with key terms.",
+  },
+  exam: {
+    label: "Exam",
+    shortLabel: "Exam",
+    description: "Full textbook terms, formulas, and exam-level depth.",
   },
 };
 

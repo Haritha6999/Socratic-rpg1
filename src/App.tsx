@@ -14,12 +14,17 @@ import type {
   DifficultyMode,
   GauntletSession,
   LanguageCode,
+  ReadingLevel,
   SamplePack,
   SavedBattleRecord,
   UserGender,
 } from "../shared/types.ts";
 import { SAMPLE_PACKS, getPrebuiltBosses } from "../shared/samples.ts";
-import { buildWeakSpotBoss, computeMasteryStats } from "../shared/combat.ts";
+import {
+  buildCombinedWeakSpotBoss,
+  buildWeakSpotBoss,
+  computeMasteryStats,
+} from "../shared/combat.ts";
 import {
   deleteBattleRecord,
   deleteBossCard,
@@ -27,6 +32,7 @@ import {
   loadBilingualTerms,
   loadCoachingStyle,
   loadDifficulty,
+  loadReadingLevel,
   loadSavedBosses,
   loadUserGender,
   loadVoiceId,
@@ -35,9 +41,15 @@ import {
   saveBossCard,
   saveCoachingStyle,
   saveDifficulty,
+  saveReadingLevel,
   saveUserGender,
   saveVoiceId,
 } from "./lib/storage.ts";
+import {
+  loadProgress,
+  recordProgressEvent,
+  type LearnerProgress,
+} from "./lib/progress.ts";
 import { applyTheme, loadSavedTheme, type ThemeId } from "./lib/theme.ts";
 import { auth, googleProvider } from "./lib/firebase.ts";
 import {
@@ -101,7 +113,9 @@ export default function App() {
   const [difficulty, setDifficulty] = useState<DifficultyMode>(() => loadDifficulty());
   const [bilingualTerms, setBilingualTerms] = useState<boolean>(() => loadBilingualTerms());
   const [coachingStyle, setCoachingStyle] = useState<CoachingStyle>(() => loadCoachingStyle());
+  const [readingLevel, setReadingLevel] = useState<ReadingLevel>(() => loadReadingLevel());
   const [voiceId, setVoiceId] = useState<BossVoiceId>(() => loadVoiceId());
+  const [progress, setProgress] = useState<LearnerProgress>(() => loadProgress());
 
   const [savedBosses, setSavedBosses] = useState<BossCard[]>([]);
   const [history, setHistory] = useState<SavedBattleRecord[]>([]);
@@ -115,7 +129,7 @@ export default function App() {
   const [tailoring, setTailoring] = useState(false);
   const [startingBattle, setStartingBattle] = useState(false);
   const [summonError, setSummonError] = useState<string | null>(null);
-  const [rubricTab, setRubricTab] = useState<"rubric" | "study">("study");
+  const [rubricTab, setRubricTab] = useState<"rubric" | "study" | "quiz">("study");
 
   // Firebase Auth & Cloud Sync state
   const [authReady, setAuthReady] = useState(false);
@@ -338,6 +352,11 @@ export default function App() {
     syncPrefsIfSignedIn({ voiceId: nextVoice });
   };
 
+  const handleReadingLevelChange = (nextLevel: ReadingLevel) => {
+    setReadingLevel(nextLevel);
+    saveReadingLevel(nextLevel);
+  };
+
   const handleSummon = async (payload: {
     title: string;
     notesText?: string;
@@ -353,7 +372,7 @@ export default function App() {
       const res = await fetch("/api/bosses/summon", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, readingLevel }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -377,7 +396,7 @@ export default function App() {
       const res = await fetch("/api/bosses/tailor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ boss: bossToTailor, userGender: gender }),
+        body: JSON.stringify({ boss: bossToTailor, userGender: gender, readingLevel }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -415,6 +434,7 @@ export default function App() {
           difficulty,
           bilingualTerms,
           coachingStyle,
+          readingLevel,
           voiceId,
         }),
       });
@@ -489,6 +509,16 @@ export default function App() {
     if (!isEmptyAbortedRun) {
       setHistory(saveBattleRecord(record));
       syncBattleIfSignedIn(record);
+      const usedSketch = Object.values(finalBattle.concepts_mastered).some(
+        (m) => m.verified_by_sketch
+      );
+      setProgress(
+        recordProgressEvent({
+          type: "battle_done",
+          won: finalBattle.status === "victory",
+          usedSketch,
+        })
+      );
     }
 
     if (gauntlet) {
@@ -538,6 +568,11 @@ export default function App() {
   };
 
   const prebuiltBosses = getPrebuiltBosses(language, userGender ?? undefined);
+  const combinedWeakSpotBoss = buildCombinedWeakSpotBoss(
+    history,
+    language,
+    userGender ?? undefined
+  );
   const gauntletLabel = gauntlet
     ? `Gauntlet ${gauntlet.currentIndex + 1}/${gauntlet.bosses.length}`
     : undefined;
@@ -632,6 +667,8 @@ export default function App() {
             onBilingualChange={handleBilingualChange}
             coachingStyle={coachingStyle}
             onCoachingStyleChange={handleCoachingStyleChange}
+            readingLevel={readingLevel}
+            onReadingLevelChange={handleReadingLevelChange}
             voiceId={voiceId}
             onVoiceIdChange={handleVoiceIdChange}
             theme={theme}
@@ -654,6 +691,9 @@ export default function App() {
               boss={activeBoss}
               initialBattle={activeBattle}
               gauntletLabel={gauntletLabel}
+              onExplainUsed={() =>
+                setProgress(recordProgressEvent({ type: "explain_used" }))
+              }
               onBattleUpdate={(b) => setActiveBattle(b)}
               onFinishBattle={handleFinishBattle}
             />
@@ -667,6 +707,8 @@ export default function App() {
               onBilingualChange={handleBilingualChange}
               coachingStyle={coachingStyle}
               onCoachingStyleChange={handleCoachingStyleChange}
+              readingLevel={readingLevel}
+              onReadingLevelChange={handleReadingLevelChange}
               voiceId={voiceId}
               onVoiceIdChange={handleVoiceIdChange}
               error={summonError}
@@ -684,6 +726,14 @@ export default function App() {
             onUserGenderChange={handleUserGenderChange}
             bilingualTerms={bilingualTerms}
             coachingStyle={coachingStyle}
+            readingLevel={readingLevel}
+            onReadingLevelChange={handleReadingLevelChange}
+            onLessonDone={() =>
+              setProgress(recordProgressEvent({ type: "lesson_done" }))
+            }
+            onQuizCompleted={(perfect) =>
+              setProgress(recordProgressEvent({ type: "quiz_done", perfect }))
+            }
             initialTab={rubricTab}
             tailoring={tailoring}
             error={summonError}
@@ -699,6 +749,10 @@ export default function App() {
             bosses={savedBosses}
             prebuiltBosses={prebuiltBosses}
             history={history}
+            progress={progress}
+            learnerName={user?.displayName ?? undefined}
+            combinedWeakSpotBoss={combinedWeakSpotBoss}
+            onStudyBoss={handleStudyBoss}
             onChallengeBoss={(boss) => {
               setActiveBoss(boss);
               void handleStartBattle(boss);

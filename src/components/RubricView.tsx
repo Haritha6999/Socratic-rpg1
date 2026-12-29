@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { BookOpen, Download, Loader2, Pencil, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { BookOpen, Download, Loader2, Pencil, Play, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
 import {
   GENDER_META,
   LANGUAGE_META,
   type BossCard,
   type CoachingStyle,
+  type ReadingLevel,
   type RubricConcept,
   type UserGender,
 } from "../../shared/types.ts";
 import { downloadFlashcardsCsv } from "../lib/flashcards.ts";
 import { GenderPicker } from "./GenderPicker.tsx";
 import { StudyGuidePanel } from "./StudyGuidePanel.tsx";
+import { WarmupQuizPanel } from "./WarmupQuizPanel.tsx";
 
 interface RubricViewProps {
   boss: BossCard | null;
@@ -18,7 +20,11 @@ interface RubricViewProps {
   onUserGenderChange: (gender: UserGender) => void;
   bilingualTerms: boolean;
   coachingStyle: CoachingStyle;
-  initialTab?: "rubric" | "study";
+  readingLevel: ReadingLevel;
+  onReadingLevelChange: (level: ReadingLevel) => void;
+  onLessonDone?: () => void;
+  onQuizCompleted?: (perfect: boolean) => void;
+  initialTab?: "rubric" | "study" | "quiz";
   tailoring: boolean;
   error: string | null;
   onTailorBoss: (boss: BossCard, gender: UserGender) => void;
@@ -53,7 +59,11 @@ export const RubricView: React.FC<RubricViewProps> = ({
   onUserGenderChange,
   bilingualTerms,
   coachingStyle,
-  initialTab = "rubric",
+  readingLevel,
+  onReadingLevelChange,
+  onLessonDone,
+  onQuizCompleted,
+  initialTab = "study",
   tailoring,
   error,
   onTailorBoss,
@@ -61,7 +71,7 @@ export const RubricView: React.FC<RubricViewProps> = ({
   onStartBattle,
   onGoSummon,
 }) => {
-  const [tab, setTab] = useState<"rubric" | "study">(initialTab);
+  const [tab, setTab] = useState<"rubric" | "study" | "quiz">(initialTab);
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<EditableConceptDraft[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
@@ -243,12 +253,12 @@ export const RubricView: React.FC<RubricViewProps> = ({
         </div>
       </div>
 
-      {/* Mode switcher: Study Guide (Teach Me) vs Grading Rubric */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      {/* Mode switcher: Study Guide vs Warm-Up Quiz vs Topics */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div
-          className="inline-flex rounded-lg border border-line-strong bg-surface p-1"
+          className="inline-flex flex-wrap rounded-lg border border-line-strong bg-surface p-1"
           role="tablist"
-          aria-label="Rubric and Study Guide tabs"
+          aria-label="Learn section tabs"
         >
           <button
             type="button"
@@ -265,7 +275,24 @@ export const RubricView: React.FC<RubricViewProps> = ({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            Study Guide (Teach Me)
+            Study Mode
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "quiz"}
+            onClick={() => {
+              setEditing(false);
+              setTab("quiz");
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
+              tab === "quiz"
+                ? "bg-accent text-accent-ink"
+                : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Warm-Up Quiz
           </button>
           <button
             type="button"
@@ -278,7 +305,7 @@ export const RubricView: React.FC<RubricViewProps> = ({
                 : "text-ink-muted hover:text-ink"
             }`}
           >
-            Grading Rubric
+            Topics &amp; Rubric
           </button>
         </div>
       </div>
@@ -288,6 +315,18 @@ export const RubricView: React.FC<RubricViewProps> = ({
           boss={boss}
           bilingualTerms={bilingualTerms}
           coachingStyle={coachingStyle}
+          readingLevel={readingLevel}
+          onReadingLevelChange={onReadingLevelChange}
+          onLessonDone={onLessonDone}
+          onOpenWarmupQuiz={() => setTab("quiz")}
+          onStartBattle={onStartBattle}
+        />
+      ) : tab === "quiz" ? (
+        <WarmupQuizPanel
+          boss={boss}
+          readingLevel={readingLevel}
+          bilingualTerms={bilingualTerms}
+          onQuizCompleted={(perfect) => onQuizCompleted?.(perfect)}
           onStartBattle={onStartBattle}
         />
       ) : (
@@ -307,8 +346,8 @@ export const RubricView: React.FC<RubricViewProps> = ({
           </p>
           <p className="mt-0.5 text-xs text-ink-muted">
             {tailoring
-              ? "Updating Boss persona, opening riddle, and grading rubric..."
-              : "Adjusts pronouns, grammatical addressing, and framing while keeping full academic rigor."}
+              ? "Updating Boss character, opening question, and study topics..."
+              : "Matches pronouns, style, and examples while keeping all the real facts."}
           </p>
         </div>
         <div className="flex items-center gap-2.5">

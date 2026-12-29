@@ -1,5 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { Download, Play, RotateCcw, Swords, Target, Trash2 } from "lucide-react";
+import {
+  Award,
+  BookOpen,
+  Download,
+  FileText,
+  Flame,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Swords,
+  Target,
+  Trash2,
+} from "lucide-react";
 import {
   DIFFICULTY_META,
   LANGUAGE_META,
@@ -8,11 +20,17 @@ import {
 } from "../../shared/types.ts";
 import { downloadFlashcardsCsv } from "../lib/flashcards.ts";
 import { downloadRevisionSheet } from "../lib/revisionSheet.ts";
+import { getBadges, getLevelInfo, type LearnerProgress } from "../lib/progress.ts";
+import { ProgressReportModal } from "./ProgressReportModal.tsx";
 
 interface HistoryViewProps {
   bosses: BossCard[];
   prebuiltBosses: BossCard[];
   history: SavedBattleRecord[];
+  progress: LearnerProgress;
+  learnerName?: string;
+  combinedWeakSpotBoss: BossCard | null;
+  onStudyBoss: (boss: BossCard) => void;
   onChallengeBoss: (boss: BossCard) => void;
   onStartGauntlet: (bosses: BossCard[]) => void;
   onRematchWeakSpots: (record: SavedBattleRecord) => void;
@@ -26,6 +44,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   bosses,
   prebuiltBosses,
   history,
+  progress,
+  learnerName,
+  combinedWeakSpotBoss,
+  onStudyBoss,
   onChallengeBoss,
   onStartGauntlet,
   onRematchWeakSpots,
@@ -35,6 +57,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onGoSummon,
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const levelInfo = getLevelInfo(progress.xp);
+  const badges = getBadges(progress);
 
   const gauntletCandidates = useMemo(() => {
     const seen = new Set<string>();
@@ -79,14 +105,122 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             flashcards and revision sheets.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onGoSummon}
-          className="whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-hover"
-        >
-          Create New Boss
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-elevated"
+          >
+            <FileText className="h-4 w-4 text-accent" />
+            Progress Report
+          </button>
+          <button
+            type="button"
+            onClick={onGoSummon}
+            className="whitespace-nowrap rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-hover"
+          >
+            Create New Boss
+          </button>
+        </div>
       </div>
+
+      {/* Rewards, Daily Streak & Badges */}
+      <section className="mb-8 rounded-xl border border-line bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-6">
+            <div>
+              <p className="text-xs text-ink-muted">Level &amp; XP</p>
+              <p className="mt-0.5 inline-flex items-center gap-1.5 font-display text-2xl font-semibold text-ink">
+                <Sparkles className="h-5 w-5 text-accent" />
+                Level {levelInfo.level}
+              </p>
+              <p className="font-mono text-xs text-ink-muted tabular-nums">
+                {levelInfo.xpInLevel} / {levelInfo.xpPerLevel} XP to next level
+              </p>
+            </div>
+
+            <div className="border-l border-line pl-6">
+              <p className="text-xs text-ink-muted">Daily Streak</p>
+              <p className="mt-0.5 inline-flex items-center gap-1.5 font-display text-2xl font-semibold text-ink">
+                <Flame className="h-5 w-5 text-accent" />
+                {progress.streakDays} day{progress.streakDays === 1 ? "" : "s"}
+              </p>
+              <p className="text-xs text-ink-muted">
+                {progress.lessonsRead} lessons · {progress.quizzesCompleted} warm-ups
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full max-w-[260px]">
+            <div className="mb-1 flex justify-between text-[11px] text-ink-muted">
+              <span>XP Progress</span>
+              <span className="font-mono tabular-nums">{progress.xp} XP total</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-canvas">
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-300"
+                style={{ width: `${levelInfo.percent}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-line pt-4 sm:grid-cols-3 lg:grid-cols-6">
+          {badges.map((badge) => (
+            <div
+              key={badge.id}
+              title={badge.description}
+              className={`rounded-lg border p-2.5 text-center transition-colors ${
+                badge.earned
+                  ? "border-accent/45 bg-accent/10 text-ink"
+                  : "border-line bg-canvas/50 text-ink-muted opacity-55"
+              }`}
+            >
+              <Award
+                className={`mx-auto h-4 w-4 ${badge.earned ? "text-accent" : "text-ink-muted/60"}`}
+              />
+              <p className="mt-1 text-[11px] font-semibold leading-tight">{badge.label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Weak-Spot Review Mode across all battles */}
+      {combinedWeakSpotBoss && (
+        <section className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-danger/35 bg-danger/5 p-5">
+          <div className="max-w-2xl">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger">
+              <Target className="h-3.5 w-3.5" />
+              Weak-Spot Review Mode
+            </p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-ink">
+              Review {combinedWeakSpotBoss.rubric_concepts.length} tricky topic
+              {combinedWeakSpotBoss.rubric_concepts.length === 1 ? "" : "s"} in one place
+            </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              {combinedWeakSpotBoss.rubric_concepts.map((c) => c.title).join(" · ")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onStudyBoss(combinedWeakSpotBoss)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-accent/50 bg-accent/15 px-3.5 py-2 text-xs font-semibold text-ink hover:bg-accent/25"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-accent" />
+              Study Weak Spots
+            </button>
+            <button
+              type="button"
+              onClick={() => onChallengeBoss(combinedWeakSpotBoss)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-danger px-4 py-2 text-xs font-semibold text-white hover:bg-danger-hover"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Practice Retry
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Multi-chapter Boss Gauntlet builder */}
       <section className="mb-8 rounded-xl border border-line bg-surface p-5 sm:p-6">
@@ -284,6 +418,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           )}
         </section>
       </div>
+
+      <ProgressReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        learnerName={learnerName}
+        progress={progress}
+        history={history}
+      />
     </div>
   );
 };

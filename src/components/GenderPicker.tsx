@@ -58,7 +58,7 @@ interface GenderPromptModalProps {
 export const GenderPromptModal: React.FC<GenderPromptModalProps> = ({
   open,
   title = "Select your profile",
-  description = "Choose Male or Female so your Boss persona, pronouns, opening riddle, and grading rubric are generated accordingly.",
+  description = "Choose Male or Female to match your Boss character, pronouns, opening question, and study topics.",
   busy = false,
   onSelect,
   onClose,

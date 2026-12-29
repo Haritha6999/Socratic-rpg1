@@ -4,9 +4,11 @@ import {
   BOSS_VOICE_META,
   COACHING_STYLE_META,
   DIFFICULTY_META,
+  READING_LEVEL_META,
   type BossVoiceId,
   type CoachingStyle,
   type DifficultyMode,
+  type ReadingLevel,
 } from "../../shared/types.ts";
 
 interface BattleSettingsBarProps {
@@ -16,6 +18,8 @@ interface BattleSettingsBarProps {
   onBilingualChange: (enabled: boolean) => void;
   coachingStyle: CoachingStyle;
   onCoachingStyleChange: (style: CoachingStyle) => void;
+  readingLevel?: ReadingLevel;
+  onReadingLevelChange?: (level: ReadingLevel) => void;
   voiceId: BossVoiceId;
   onVoiceIdChange: (voiceId: BossVoiceId) => void;
   compact?: boolean;
@@ -23,6 +27,7 @@ interface BattleSettingsBarProps {
 
 const MODES: DifficultyMode[] = ["practice", "standard", "viva"];
 const STYLES: CoachingStyle[] = ["mentor", "rival", "examiner"];
+const READING_LEVELS: ReadingLevel[] = ["kids", "school", "exam"];
 const VOICES: BossVoiceId[] = [
   "auto",
   "Charon",
@@ -40,6 +45,8 @@ export const BattleSettingsBar: React.FC<BattleSettingsBarProps> = ({
   onBilingualChange,
   coachingStyle,
   onCoachingStyleChange,
+  readingLevel = "kids",
+  onReadingLevelChange,
   voiceId,
   onVoiceIdChange,
   compact = false,
@@ -132,26 +139,57 @@ export const BattleSettingsBar: React.FC<BattleSettingsBarProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <label
-            htmlFor="boss-voice-select"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted"
-          >
-            <Mic className="h-3.5 w-3.5 text-accent" />
-            Boss voice
-          </label>
-          <select
-            id="boss-voice-select"
-            value={voiceId}
-            onChange={(e) => onVoiceIdChange(e.target.value as BossVoiceId)}
-            className="rounded-lg border border-line-strong bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-none"
-          >
-            {VOICES.map((id) => (
-              <option key={id} value={id}>
-                {BOSS_VOICE_META[id].label} — {BOSS_VOICE_META[id].tone}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-4">
+          {onReadingLevelChange && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-ink-muted">Reading level</span>
+              <div
+                role="group"
+                aria-label="Reading level"
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas p-1"
+              >
+                {READING_LEVELS.map((lvl) => {
+                  const active = readingLevel === lvl;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onReadingLevelChange(lvl)}
+                      title={READING_LEVEL_META[lvl].description}
+                      className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                        active ? "bg-accent text-accent-ink shadow-sm" : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {READING_LEVEL_META[lvl].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2.5">
+            <label
+              htmlFor="boss-voice-select"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted"
+            >
+              <Mic className="h-3.5 w-3.5 text-accent" />
+              Boss voice
+            </label>
+            <select
+              id="boss-voice-select"
+              value={voiceId}
+              onChange={(e) => onVoiceIdChange(e.target.value as BossVoiceId)}
+              className="rounded-lg border border-line-strong bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink focus:border-accent focus:outline-none"
+            >
+              {VOICES.map((id) => (
+                <option key={id} value={id}>
+                  {BOSS_VOICE_META[id].label} — {BOSS_VOICE_META[id].tone}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
     </div>

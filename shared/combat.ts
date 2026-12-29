@@ -6,7 +6,11 @@ import {
   type CoachingStyle,
   type ConceptMastery,
   type DifficultyMode,
+  type LanguageCode,
+  type ReadingLevel,
+  type RubricConcept,
   type SavedBattleRecord,
+  type UserGender,
 } from "./types.ts";
 
 function makeId(): string {
@@ -20,6 +24,7 @@ export function initializeBattleState(
     difficulty?: DifficultyMode;
     bilingualTerms?: boolean;
     coachingStyle?: CoachingStyle;
+    readingLevel?: ReadingLevel;
     voiceId?: BossVoiceId;
   }
 ): BattleState {
@@ -45,6 +50,7 @@ export function initializeBattleState(
     difficulty,
     bilingual_terms: Boolean(options?.bilingualTerms),
     coaching_style: options?.coachingStyle || "rival",
+    reading_level: options?.readingLevel || "kids",
     voice_id: options?.voiceId || "auto",
     hints_used: 0,
     status: "active",
@@ -285,5 +291,54 @@ export function buildWeakSpotBoss(record: SavedBattleRecord): BossCard | null {
     opening_riddle: `You escaped last time without mastering ${firstConcept.title}. Prove you understand it now—and avoid this trap: ${firstConcept.misconception_trap}`,
     max_hp: totalHp,
     rubric_concepts: remaining,
+  };
+}
+
+/**
+ * Gathers unique weak concepts across all past battles into one focused review BossCard.
+ */
+export function buildCombinedWeakSpotBoss(
+  history: SavedBattleRecord[],
+  language: LanguageCode,
+  userGender?: UserGender
+): BossCard | null {
+  const seen = new Set<string>();
+  const collected: RubricConcept[] = [];
+
+  for (const record of history) {
+    for (const c of record.boss.rubric_concepts) {
+      const dealt = record.battle.concepts_mastered[c.concept_id]?.damage_dealt ?? 0;
+      const key = c.title.trim().toLowerCase();
+      if (dealt < c.max_damage && !seen.has(key)) {
+        seen.add(key);
+        collected.push({
+          ...c,
+          concept_id: `review_${collected.length + 1}_${c.concept_id}`.slice(0, 40),
+        });
+        if (collected.length >= 6) break;
+      }
+    }
+    if (collected.length >= 6) break;
+  }
+
+  if (collected.length === 0) return null;
+  const totalHp = collected.reduce((sum, c) => sum + c.max_damage, 0);
+  const first = collected[0];
+
+  return {
+    boss_id: `weakspot-all-${language}-${collected.length}`,
+    created_at: new Date().toISOString(),
+    source_title: "My Weak-Spot Review",
+    language,
+    ...(userGender ? { user_gender: userGender } : {}),
+    is_weak_spot_rematch: true,
+    boss_name: userGender === "female" ? "Mentor Mira (Review)" : "Coach Orion (Review)",
+    boss_title: `All Weak Spots · ${collected.length} topic${collected.length === 1 ? "" : "s"}`,
+    persona_prompt:
+      "A calm, encouraging review coach helping the student master the exact topics they missed in earlier battles.",
+    opening_riddle: `Let's turn tricky spots into wins! Ready to tackle "${first.title}" in your own words?`,
+    max_hp: totalHp,
+    art_key: "scholar",
+    rubric_concepts: collected,
   };
 }

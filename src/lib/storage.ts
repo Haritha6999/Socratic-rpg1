@@ -4,6 +4,7 @@ import {
   type BossVoiceId,
   type CoachingStyle,
   type DifficultyMode,
+  type ReadingLevel,
   type SavedBattleRecord,
   type UserGender,
 } from "../../shared/types.ts";
@@ -14,7 +15,28 @@ const USER_GENDER_KEY = "socratic_rpg_user_gender_v1";
 const DIFFICULTY_KEY = "socratic_rpg_difficulty_v1";
 const BILINGUAL_KEY = "socratic_rpg_bilingual_v1";
 const COACHING_KEY = "socratic_rpg_coaching_v1";
+const READING_LEVEL_KEY = "socratic_rpg_reading_level_v1";
 const VOICE_KEY = "socratic_rpg_voice_v1";
+
+export function loadReadingLevel(): ReadingLevel {
+  try {
+    const raw = localStorage.getItem(READING_LEVEL_KEY);
+    if (raw === "kids" || raw === "school" || raw === "exam") {
+      return raw;
+    }
+    return "kids";
+  } catch {
+    return "kids";
+  }
+}
+
+export function saveReadingLevel(level: ReadingLevel): void {
+  try {
+    localStorage.setItem(READING_LEVEL_KEY, level);
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function loadCoachingStyle(): CoachingStyle {
   try {
@@ -180,18 +202,19 @@ export function deleteBattleRecord(battleId: string): SavedBattleRecord[] {
   return next;
 }
 
-const STUDY_GUIDES_KEY = "socratic_rpg_study_guides_v1";
+const STUDY_GUIDES_KEY = "socratic_rpg_study_guides_v3";
 
 export function loadStudyGuide(
   bossId: string,
   language: string,
-  bilingualTerms: boolean
+  bilingualTerms: boolean,
+  readingLevel: ReadingLevel = "kids"
 ): import("../../shared/types.ts").StudyGuide | null {
   try {
     const raw = localStorage.getItem(STUDY_GUIDES_KEY);
     if (!raw) return null;
     const map = JSON.parse(raw) as Record<string, import("../../shared/types.ts").StudyGuide>;
-    const key = `${bossId}::${language}::${bilingualTerms ? "bi" : "mono"}`;
+    const key = `${bossId}::${language}::${bilingualTerms ? "bi" : "mono"}::${readingLevel}`;
     return map[key] ?? null;
   } catch {
     return null;
@@ -204,7 +227,8 @@ export function saveStudyGuide(guide: import("../../shared/types.ts").StudyGuide
     const map = raw
       ? (JSON.parse(raw) as Record<string, import("../../shared/types.ts").StudyGuide>)
       : {};
-    const key = `${guide.boss_id}::${guide.language}::${guide.bilingual_terms ? "bi" : "mono"}`;
+    const level = guide.reading_level || "kids";
+    const key = `${guide.boss_id}::${guide.language}::${guide.bilingual_terms ? "bi" : "mono"}::${level}`;
     map[key] = guide;
     const entries = Object.entries(map).slice(-12);
     localStorage.setItem(STUDY_GUIDES_KEY, JSON.stringify(Object.fromEntries(entries)));

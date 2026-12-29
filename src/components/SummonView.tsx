@@ -8,6 +8,7 @@ import {
   type CoachingStyle,
   type DifficultyMode,
   type LanguageCode,
+  type ReadingLevel,
   type SamplePack,
   type UserGender,
 } from "../../shared/types.ts";
@@ -29,6 +30,8 @@ interface SummonViewProps {
   onBilingualChange: (enabled: boolean) => void;
   coachingStyle: CoachingStyle;
   onCoachingStyleChange: (style: CoachingStyle) => void;
+  readingLevel: ReadingLevel;
+  onReadingLevelChange: (level: ReadingLevel) => void;
   voiceId: BossVoiceId;
   onVoiceIdChange: (voiceId: BossVoiceId) => void;
   theme: ThemeId;
@@ -63,6 +66,8 @@ export const SummonView: React.FC<SummonViewProps> = ({
   onBilingualChange,
   coachingStyle,
   onCoachingStyleChange,
+  readingLevel,
+  onReadingLevelChange,
   voiceId,
   onVoiceIdChange,
   theme,
@@ -197,14 +202,14 @@ export const SummonView: React.FC<SummonViewProps> = ({
       <div className="mb-8 flex flex-col gap-5 border-b border-line pb-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-sm text-ink-muted">
-            Active recall through voice, sketches, and Socratic defense
+            Learn first with simple explanations, pictures, voice, and drawings
           </p>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
             Turn passive notes into a living Boss battle.
           </h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-ink-muted">
-            Upload a textbook PDF or lecture notes. Defeat the generated Boss by explaining
-            mechanisms aloud, interrupting flawed claims, and submitting diagrams.
+            Upload a textbook PDF, note photo, or class notes. Learn each idea in simple everyday
+            words, then beat the Boss by explaining it out loud or drawing a quick picture.
           </p>
         </div>
 
@@ -251,6 +256,8 @@ export const SummonView: React.FC<SummonViewProps> = ({
           onBilingualChange={onBilingualChange}
           coachingStyle={coachingStyle}
           onCoachingStyleChange={onCoachingStyleChange}
+          readingLevel={readingLevel}
+          onReadingLevelChange={onReadingLevelChange}
           voiceId={voiceId}
           onVoiceIdChange={onVoiceIdChange}
         />
@@ -345,7 +352,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
                   rows={8}
                   value={notesText}
                   onChange={(e) => setNotesText(e.target.value)}
-                  placeholder="Paste key definitions, equations, mechanisms, or syllabus bullets (minimum 50 characters)..."
+                  placeholder="Paste your chapter notes, definitions, or questions here (at least 50 characters)..."
                   className="arena-scroll w-full rounded-lg border border-line-strong bg-canvas px-3.5 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
                   required
                 />

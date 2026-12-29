@@ -38,6 +38,7 @@ interface BattleArenaProps {
   boss: BossCard;
   initialBattle: BattleState;
   gauntletLabel?: string;
+  onExplainUsed?: () => void;
   onBattleUpdate: (battle: BattleState) => void;
   onFinishBattle: (finalBattle: BattleState) => void;
 }
@@ -50,6 +51,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   boss,
   initialBattle,
   gauntletLabel,
+  onExplainUsed,
   onBattleUpdate,
   onFinishBattle,
 }) => {
@@ -395,7 +397,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         sketchPreviewDataUrl: `data:image/jpeg;base64,${opts.sketchJpegBase64}`,
       });
     } else if (opts.requestHint) {
-      appendMessage("student", "Requested a Socratic hint.");
+      appendMessage("student", "Asked for a hint.");
     }
 
     if (diffCfg.turnTimerSeconds > 0) {
@@ -440,7 +442,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (data.reply) {
         appendMessage("boss", data.reply, { sketchFeedback });
       } else if (sketchFeedback) {
-        appendMessage("boss", "Sketch evaluated against the rubric.", { sketchFeedback });
+        appendMessage("boss", "Checked your drawing!", { sketchFeedback });
       }
 
       if (nextBattle.status === "victory" || nextBattle.status === "defeat") {
@@ -481,6 +483,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           battle,
           conceptId: target.concept_id,
           bilingualTerms,
+          readingLevel: battle.reading_level || "kids",
         }),
       });
       const data = await res.json();
@@ -488,6 +491,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         throw new Error(data.error || "Could not load explanation.");
       }
       const lesson = data.lesson as ConceptLesson;
+      onExplainUsed?.();
       appendMessage(
         "system",
         `Study break (no shield lost): Read the explanation below, then try explaining it in your own words to attack ${boss.boss_name}.`,
@@ -888,6 +892,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           lesson={msg.lesson}
                           boss={boss}
                           coachingStyle={battle.coaching_style || "rival"}
+                          readingLevel={battle.reading_level || "kids"}
                           compact
                         />
                       </div>
@@ -963,7 +968,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 {sending && (
                   <div className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-4 py-3 text-xs text-ink-muted">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                    Evaluating explanation against the rubric...
+                    Checking your answer...
                   </div>
                 )}
                 <div ref={transcriptEndRef} />
@@ -981,7 +986,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   disabled={sending || battle.status !== "active"}
-                  placeholder="Explain the mechanism or refute the Boss..."
+                  placeholder="Explain the idea in your own words..."
                   className="flex-1 rounded-lg border border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none disabled:opacity-50"
                 />
                 <button
