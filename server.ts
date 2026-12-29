@@ -16,10 +16,12 @@ import {
   type BossCard,
   type BossVoiceId,
   type CoachingStyle,
+  type ConceptLesson,
   type DifficultyMode,
   type LanguageCode,
   type RubricConcept,
   type SketchFeedback,
+  type StudyGuide,
   type UserGender,
 } from "./shared/types.ts";
 import {
@@ -85,6 +87,102 @@ const SKETCH_FEEDBACK_SCHEMA = {
   },
   required: ["status", "labels_found", "missing_or_wrong", "next_step"],
 };
+
+const CONCEPT_LESSON_SCHEMA = {
+  type: "object",
+  properties: {
+    concept_id: { type: "string", description: "Exact concept_id from the rubric." },
+    title: { type: "string", description: "Clear concept title." },
+    character_narration: {
+      type: "string",
+      description:
+        "2-3 vivid, warm sentences spoken IN CHARACTER by the Boss guardian (matching their persona and coaching style) introducing and framing why this concept matters.",
+    },
+    visual_prompt: {
+      type: "string",
+      description:
+        "A concise English prompt describing a clean, well-labeled educational textbook diagram illustrating this concept (clear labels, arrows, visual contrast, no cluttered paragraphs).",
+    },
+    plain_summary: {
+      type: "string",
+      description: "Clear, approachable 2-3 sentence explanation in plain language.",
+    },
+    step_by_step: {
+      type: "array",
+      items: { type: "string" },
+      description: "3 to 5 logical steps explaining how or why this concept works.",
+    },
+    analogy: {
+      type: "string",
+      description: "One vivid, accurate everyday analogy to make the idea click.",
+    },
+    worked_example: {
+      type: "string",
+      description: "One short, concrete worked example or exam-style scenario with the answer.",
+    },
+    common_mistake: {
+      type: "string",
+      description: "Why the misconception happens and the exact rule to avoid it.",
+    },
+    quick_check: {
+      type: "string",
+      description: "One short self-check prompt the student can try explaining aloud.",
+    },
+  },
+  required: [
+    "concept_id",
+    "title",
+    "character_narration",
+    "visual_prompt",
+    "plain_summary",
+    "step_by_step",
+    "analogy",
+    "worked_example",
+    "common_mistake",
+    "quick_check",
+  ],
+};
+
+const STUDY_GUIDE_SCHEMA = {
+  type: "object",
+  properties: {
+    overview: {
+      type: "string",
+      description: "Friendly 2-3 sentence big-picture introduction to the whole topic.",
+    },
+    lessons: {
+      type: "array",
+      items: CONCEPT_LESSON_SCHEMA,
+      description: "One complete, easy-to-learn lesson per rubric concept.",
+    },
+  },
+  required: ["overview", "lessons"],
+};
+
+function sanitizeLesson(raw: Partial<ConceptLesson>, fallback: RubricConcept): ConceptLesson {
+  const steps = Array.isArray(raw.step_by_step)
+    ? raw.step_by_step.map((s) => String(s).trim().slice(0, 320)).filter(Boolean).slice(0, 6)
+    : [];
+  return {
+    concept_id: fallback.concept_id,
+    title: String(raw.title || fallback.title).trim().slice(0, 140),
+    character_narration: String(raw.character_narration || "").trim().slice(0, 480) || undefined,
+    visual_prompt:
+      String(raw.visual_prompt || fallback.expected_diagram_hint || fallback.title)
+        .trim()
+        .slice(0, 420),
+    plain_summary: String(
+      raw.plain_summary || fallback.key_points.join(" ")
+    ).trim().slice(0, 700),
+    step_by_step: steps.length > 0 ? steps : fallback.key_points.slice(0, 5),
+    analogy: String(raw.analogy || "").trim().slice(0, 450),
+    worked_example: String(raw.worked_example || "").trim().slice(0, 650),
+    common_mistake: String(raw.common_mistake || fallback.misconception_trap).trim().slice(0, 450),
+    quick_check: String(
+      raw.quick_check || `Try explaining ${fallback.title} in your own words.`
+    ).trim().slice(0, 280),
+  };
+}
 
 // Shared server-side Gemini clients (module scope)
 const ai = new GoogleGenAI({
@@ -1036,6 +1134,244 @@ Create a distinctly transformed ${userGender.toUpperCase()} version of this Boss
       });
     }
     return res.json({ status: "closed" });
+  });
+
+  // Teach Me First: Generate a full step-by-step Study Guide covering every concept in the Boss rubric
+  app.post("/api/bosses/study-guide", async (req, res) => {
+    try {
+      const boss = req.body?.boss as BossCard | undefined;
+      if (!boss || !boss.boss_id || !Array.isArray(boss.rubric_concepts) || boss.rubric_concepts.length === 0) {
+        return res.status(400).json({ error: "A valid Boss with rubric concepts is required." });
+      }
+      const language: LanguageCode = VALID_LANGUAGES.has(boss.language) ? boss.language : "en";
+      const bilingualTerms = Boolean(req.body?.bilingualTerms);
+      const rawCoaching = req.body?.coachingStyle;
+      const coachingStyle: CoachingStyle =
+        rawCoaching === "mentor" || rawCoaching === "rival" || rawCoaching === "examiner"
+          ? rawCoaching
+          : "rival";
+      const coachingTone =
+        coachingStyle === "mentor"
+          ? "warm, encouraging, patient mentor"
+          : coachingStyle === "examiner"
+          ? "sharp, structured, respected professor"
+          : "dramatic, witty RPG guardian who enjoys teaching worthy challengers";
+      const genderAddress =
+        boss.user_gender === "female"
+          ? "Address the learner naturally with feminine grammatical forms where the language requires gender agreement."
+          : boss.user_gender === "male"
+          ? "Address the learner naturally with masculine grammatical forms where the language requires gender agreement."
+          : "";
+      const langLabel = LANGUAGE_LABELS[language];
+      const bilingualNote =
+        bilingualTerms && language !== "en"
+          ? "Keep key scientific/exam terminology in English in parentheses next to the native-language term (e.g., ఎంట్రోపీ (Entropy) or ऊष्मागतिकी (Thermodynamics))."
+          : "";
+
+      const rubricSummary = boss.rubric_concepts
+        .map(
+          (c, i) =>
+            `${i + 1}. concept_id="${c.concept_id}" | Title: ${c.title}\n   Key points: ${c.key_points.join("; ")}\n   Common trap: ${c.misconception_trap}\n   Sketch focus: ${c.expected_diagram_hint}`
+        )
+        .join("\n");
+
+      const prompt = `You are ${boss.boss_name} (${boss.boss_title}), acting as a ${coachingTone} who stepped out of combat to TEACH the student thoroughly before testing them.
+Topic: "${boss.source_title}"
+Language: ${langLabel}
+${bilingualNote}
+${genderAddress}
+
+Write a vivid, crystal-clear Study Guide covering every single concept below (preserve exact concept_id values and order).
+For each concept:
+- Speak directly IN CHARACTER in character_narration (2-3 lively sentences welcoming the learner to this idea)
+- Provide visual_prompt IN ENGLISH describing a clean, well-labeled educational illustration/diagram showing the concept visually (arrows, clear short labels, high-contrast clean layout)
+- Explain the big idea simply (plain_summary)
+- Break down how/why it works step-by-step (step_by_step: 3-5 steps)
+- Give one memorable everyday analogy (analogy)
+- Walk through one concrete worked example with the reasoning and answer (worked_example)
+- Explain why students fall for the trap and how to avoid it (common_mistake)
+- Offer one short self-check prompt (quick_check)
+
+Concepts to teach:
+${rubricSummary}`;
+
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        input: prompt,
+        system_instruction:
+          "You are an expert, patient tutor speaking through an engaging RPG guardian character. Teach clearly with intuition, mechanisms, analogies, and worked examples. Always write visual_prompt in English for image generation. Return strictly valid JSON matching the schema.",
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: STUDY_GUIDE_SCHEMA,
+        },
+      });
+
+      const jsonText = interaction.output_text?.trim();
+      if (!jsonText) {
+        throw new Error("Model returned an empty study guide.");
+      }
+
+      const parsed = JSON.parse(jsonText) as {
+        overview?: string;
+        lessons?: Array<Partial<ConceptLesson>>;
+      };
+      const rawLessons = Array.isArray(parsed.lessons) ? parsed.lessons : [];
+      const lessons: ConceptLesson[] = boss.rubric_concepts.map((concept, idx) => {
+        const match =
+          rawLessons.find((l) => l?.concept_id === concept.concept_id) || rawLessons[idx] || {};
+        return sanitizeLesson(match, concept);
+      });
+
+      const studyGuide: StudyGuide = {
+        boss_id: boss.boss_id,
+        language,
+        bilingual_terms: bilingualTerms,
+        overview: String(
+          parsed.overview ||
+            `A clear, step-by-step walkthrough of the core ideas inside ${boss.source_title}.`
+        ).trim().slice(0, 600),
+        lessons,
+        generated_at: new Date().toISOString(),
+      };
+
+      return res.json({ studyGuide });
+    } catch (err) {
+      const friendly = getFriendlyGeminiError(err);
+      return res.status(friendly.status).json({ error: friendly.message });
+    }
+  });
+
+  // Auto-generated educational concept diagram using gemini-3.1-flash-lite-image
+  app.post("/api/bosses/concept-diagram", async (req, res) => {
+    try {
+      const topicTitle = sanitizePlainText(String(req.body?.topicTitle || "Concept"), 140);
+      const conceptTitle = sanitizePlainText(String(req.body?.conceptTitle || "Diagram"), 140);
+      const visualPrompt = sanitizePlainText(String(req.body?.visualPrompt || ""), 420);
+      const keyPointsRaw = Array.isArray(req.body?.keyPoints)
+        ? req.body.keyPoints.slice(0, 4).map((p: unknown) => sanitizePlainText(String(p), 120))
+        : [];
+      const artStyle = sanitizePlainText(String(req.body?.artKey || "scholar"), 32);
+
+      const accentCue =
+        artStyle === "cell"
+          ? "emerald, warm gold, and deep teal"
+          : artStyle === "entropy"
+          ? "amber gold, warm coral, and deep slate blue"
+          : "antique gold, luminous cyan, and deep midnight navy";
+
+      const imagePrompt = `Clean, modern, high-clarity educational concept diagram illustration for students.
+Topic: "${topicTitle}" — Concept: "${conceptTitle}".
+What to depict: ${visualPrompt || conceptTitle}.
+${keyPointsRaw.length > 0 ? `Key visual elements to clearly represent: ${keyPointsRaw.join("; ")}.` : ""}
+Visual style: Polished modern scientific textbook infographic on a crisp dark-slate background with ${accentCue} color accents, bold clean arrows showing flow/cause-and-effect, clear uncluttered visual hierarchy, minimal large readable English labels (max 2-3 words per label, NO paragraphs or tiny cramped text), crisp vector-like clarity, visually inviting and easy to study at a glance.`;
+
+      const interaction = await ai.interactions.create({
+        model: "gemini-3.1-flash-lite-image",
+        input: imagePrompt,
+        response_format: {
+          type: "image",
+          aspect_ratio: "16:9",
+        },
+        store: false,
+      });
+
+      const img = interaction.output_image;
+      if (!img?.data) {
+        return res.status(502).json({
+          error: "Could not generate a diagram for this concept. Please retry.",
+        });
+      }
+      const mimeType = img.mime_type || "image/png";
+      return res.json({
+        imageDataUrl: `data:${mimeType};base64,${img.data}`,
+        mimeType,
+      });
+    } catch (err) {
+      const friendly = getFriendlyGeminiError(err);
+      return res.status(friendly.status).json({ error: friendly.message });
+    }
+  });
+
+  // In-battle Explain This: Teaches one concept step-by-step without consuming hints or hurting shield
+  app.post("/api/battles/explain", async (req, res) => {
+    try {
+      const boss = req.body?.boss as BossCard | undefined;
+      const battle = req.body?.battle as BattleState | undefined;
+      const requestedConceptId =
+        typeof req.body?.conceptId === "string" ? req.body.conceptId : "";
+      const bilingualTerms =
+        typeof req.body?.bilingualTerms === "boolean"
+          ? req.body.bilingualTerms
+          : Boolean(battle?.bilingual_terms);
+
+      if (!boss || !Array.isArray(boss.rubric_concepts) || boss.rubric_concepts.length === 0) {
+        return res.status(400).json({ error: "A valid Boss card is required." });
+      }
+
+      const targetConcept =
+        boss.rubric_concepts.find((c) => c.concept_id === requestedConceptId) ||
+        (battle
+          ? boss.rubric_concepts.find(
+              (c) => (battle.concepts_mastered[c.concept_id]?.damage_dealt ?? 0) < c.max_damage
+            )
+          : undefined) ||
+        boss.rubric_concepts[0];
+
+      const language: LanguageCode = VALID_LANGUAGES.has(boss.language) ? boss.language : "en";
+      const coachingStyle: CoachingStyle = battle?.coaching_style || "rival";
+      const coachingTone =
+        coachingStyle === "mentor"
+          ? "warm, encouraging, patient mentor"
+          : coachingStyle === "examiner"
+          ? "crisp, respected oral professor"
+          : "dramatic, witty RPG guardian temporarily pausing the duel to teach";
+      const langLabel = LANGUAGE_LABELS[language];
+      const bilingualNote =
+        bilingualTerms && language !== "en"
+          ? "Keep key scientific/exam terms in English in parentheses next to the native-language term."
+          : "";
+
+      const prompt = `You are ${boss.boss_name} (${boss.boss_title}), a ${coachingTone}. The student clicked "Explain This" to genuinely learn this concept.
+Topic: "${boss.source_title}"
+Language: ${langLabel}
+${bilingualNote}
+
+Teach this single concept clearly from first principles (do NOT quiz them cryptically—actually explain it so they grasp the mechanism completely!):
+- Include character_narration (2 lively sentences spoken IN CHARACTER framing the idea)
+- Include visual_prompt IN ENGLISH describing a clean, labeled educational diagram for this concept
+- concept_id: "${targetConcept.concept_id}"
+- Title: ${targetConcept.title}
+- Required reasoning points: ${targetConcept.key_points.join("; ")}
+- Common misconception trap: ${targetConcept.misconception_trap}
+- Diagram focus: ${targetConcept.expected_diagram_hint}`;
+
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        input: prompt,
+        system_instruction:
+          "You are a warm, crystal-clear tutor speaking through an engaging RPG guardian. Use plain language, step-by-step logic, a vivid analogy, and a concrete worked example. Always write visual_prompt in English. Return strictly valid JSON matching the schema.",
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: CONCEPT_LESSON_SCHEMA,
+        },
+      });
+
+      const jsonText = interaction.output_text?.trim();
+      if (!jsonText) {
+        throw new Error("Model returned an empty explanation.");
+      }
+
+      const parsed = JSON.parse(jsonText) as Partial<ConceptLesson>;
+      const lesson = sanitizeLesson(parsed, targetConcept);
+      return res.json({ lesson });
+    } catch (err) {
+      const friendly = getFriendlyGeminiError(err);
+      return res.status(friendly.status).json({ error: friendly.message });
+    }
   });
 
   const httpServer = http.createServer(app);

@@ -1,19 +1,24 @@
 import React, { useEffect, useState } from "react";
-import { Download, Loader2, Pencil, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { BookOpen, Download, Loader2, Pencil, Play, Plus, Save, Trash2, X } from "lucide-react";
 import {
   GENDER_META,
   LANGUAGE_META,
   type BossCard,
+  type CoachingStyle,
   type RubricConcept,
   type UserGender,
 } from "../../shared/types.ts";
 import { downloadFlashcardsCsv } from "../lib/flashcards.ts";
 import { GenderPicker } from "./GenderPicker.tsx";
+import { StudyGuidePanel } from "./StudyGuidePanel.tsx";
 
 interface RubricViewProps {
   boss: BossCard | null;
   userGender: UserGender | null;
   onUserGenderChange: (gender: UserGender) => void;
+  bilingualTerms: boolean;
+  coachingStyle: CoachingStyle;
+  initialTab?: "rubric" | "study";
   tailoring: boolean;
   error: string | null;
   onTailorBoss: (boss: BossCard, gender: UserGender) => void;
@@ -46,6 +51,9 @@ export const RubricView: React.FC<RubricViewProps> = ({
   boss,
   userGender,
   onUserGenderChange,
+  bilingualTerms,
+  coachingStyle,
+  initialTab = "rubric",
   tailoring,
   error,
   onTailorBoss,
@@ -53,10 +61,15 @@ export const RubricView: React.FC<RubricViewProps> = ({
   onStartBattle,
   onGoSummon,
 }) => {
+  const [tab, setTab] = useState<"rubric" | "study">(initialTab);
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<EditableConceptDraft[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab, boss?.boss_id]);
 
   useEffect(() => {
     setEditing(false);
@@ -206,7 +219,7 @@ export const RubricView: React.FC<RubricViewProps> = ({
             Export Flashcards (.csv)
           </button>
 
-          {!editing && (
+          {!editing && tab === "rubric" && (
             <button
               type="button"
               onClick={handleBeginEdit}
@@ -229,6 +242,56 @@ export const RubricView: React.FC<RubricViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Mode switcher: Study Guide (Teach Me) vs Grading Rubric */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div
+          className="inline-flex rounded-lg border border-line-strong bg-surface p-1"
+          role="tablist"
+          aria-label="Rubric and Study Guide tabs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "study"}
+            onClick={() => {
+              setEditing(false);
+              setTab("study");
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
+              tab === "study"
+                ? "bg-accent text-accent-ink"
+                : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Study Guide (Teach Me)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "rubric"}
+            onClick={() => setTab("rubric")}
+            className={`rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
+              tab === "rubric"
+                ? "bg-accent text-accent-ink"
+                : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            Grading Rubric
+          </button>
+        </div>
+      </div>
+
+      {tab === "study" ? (
+        <StudyGuidePanel
+          boss={boss}
+          bilingualTerms={bilingualTerms}
+          coachingStyle={coachingStyle}
+          onStartBattle={onStartBattle}
+        />
+      ) : (
+        <>
 
       {/* Player gender check / tailoring control */}
       <div
@@ -435,6 +498,8 @@ export const RubricView: React.FC<RubricViewProps> = ({
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

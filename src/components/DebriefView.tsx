@@ -2,6 +2,7 @@ import React from "react";
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Download,
   PenTool,
@@ -25,6 +26,7 @@ interface DebriefViewProps {
   record: SavedBattleRecord;
   gauntlet?: GauntletSession | null;
   onNextGauntletBoss?: () => void;
+  onStudyBoss: (boss: SavedBattleRecord["boss"]) => void;
   onRematch: () => void;
   onRematchWeakSpots: (record: SavedBattleRecord) => void;
   onNewBoss: () => void;
@@ -34,6 +36,7 @@ export const DebriefView: React.FC<DebriefViewProps> = ({
   record,
   gauntlet,
   onNextGauntletBoss,
+  onStudyBoss,
   onRematch,
   onRematchWeakSpots,
   onNewBoss,
@@ -89,9 +92,17 @@ export const DebriefView: React.FC<DebriefViewProps> = ({
                 ? "Victory achieved"
                 : isDefeat
                 ? "Shield broken"
-                : "Session complete"}
+                : battle.turns_count === 0 && mastery_percent === 0
+                ? "Ended before answering"
+                : "Ended early"}
             </h1>
-            <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4">
+            {battle.status === "aborted" && battle.turns_count === 0 && mastery_percent === 0 && (
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                You didn&apos;t submit any answers yet, so no Boss damage was dealt and your
+                starting shield stayed untouched.
+              </p>
+            )}
+            <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4">
               <div>
                 <p className="text-xs text-ink-muted">Mastery</p>
                 <p className="mt-1 font-mono text-2xl font-semibold text-accent tabular-nums">
@@ -99,9 +110,18 @@ export const DebriefView: React.FC<DebriefViewProps> = ({
                 </p>
               </div>
               <div>
-                <p className="text-xs text-ink-muted">Student shield</p>
+                <p className="text-xs text-ink-muted">Answers</p>
                 <p className="mt-1 font-mono text-2xl font-semibold text-ink tabular-nums">
-                  {battle.student_hp} / {battle.student_max_hp}
+                  {battle.turns_count}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-muted">Shield left</p>
+                <p className="mt-1 font-mono text-xl font-semibold text-ink tabular-nums">
+                  {battle.student_hp}/{battle.student_max_hp}
+                </p>
+                <p className="mt-0.5 text-[10px] leading-tight text-ink-muted">
+                  Starts full; drops on wrong answers
                 </p>
               </div>
             </div>
@@ -129,6 +149,15 @@ export const DebriefView: React.FC<DebriefViewProps> = ({
                   Rematch Weak Spots ({weak_concepts.length})
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => onStudyBoss(boss)}
+                className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-accent/50 bg-accent/10 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-accent/20"
+              >
+                <BookOpen className="h-4 w-4 text-accent" />
+                Open Study Guide (Learn Concepts)
+              </button>
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <button

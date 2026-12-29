@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -223,3 +224,24 @@ export async function pullBattleRecords(userId: string): Promise<SavedBattleReco
     handleFirestoreError(err, OperationType.LIST, path);
   }
 }
+
+export async function deleteRemoteBossCard(userId: string, bossId: string): Promise<void> {
+  const safeId = sanitizeId(bossId);
+  const path = `users/${userId}/bosses/${safeId}`;
+  try {
+    await deleteDoc(doc(db, "users", userId, "bosses", safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteRemoteBattleRecord(userId: string, battleId: string): Promise<void> {
+  const safeId = sanitizeId(battleId);
+  const path = `users/${userId}/battles/${safeId}`;
+  try {
+    await deleteDoc(doc(db, "users", userId, "battles", safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+

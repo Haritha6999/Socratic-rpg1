@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Cloud, CloudOff, Download, Image as ImageIcon, Loader2, LogOut, X } from "lucide-react";
+import { Cloud, CloudOff, Loader2, LogOut } from "lucide-react";
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -21,6 +21,8 @@ import type {
 import { SAMPLE_PACKS, getPrebuiltBosses } from "../shared/samples.ts";
 import { buildWeakSpotBoss, computeMasteryStats } from "../shared/combat.ts";
 import {
+  deleteBattleRecord,
+  deleteBossCard,
   loadBattleHistory,
   loadBilingualTerms,
   loadCoachingStyle,
@@ -39,6 +41,8 @@ import {
 import { applyTheme, loadSavedTheme, type ThemeId } from "./lib/theme.ts";
 import { auth, googleProvider } from "./lib/firebase.ts";
 import {
+  deleteRemoteBattleRecord,
+  deleteRemoteBossCard,
   pullBattleRecords,
   pullBossCards,
   pullUserPreferences,
@@ -111,7 +115,7 @@ export default function App() {
   const [tailoring, setTailoring] = useState(false);
   const [startingBattle, setStartingBattle] = useState(false);
   const [summonError, setSummonError] = useState<string | null>(null);
-  const [showCardModal, setShowCardModal] = useState(false);
+  const [rubricTab, setRubricTab] = useState<"rubric" | "study">("study");
 
   // Firebase Auth & Cloud Sync state
   const [authReady, setAuthReady] = useState(false);
@@ -478,8 +482,14 @@ export default function App() {
       mastery_percent: masteryPercent,
       weak_concepts: weakConcepts,
     };
-    setHistory(saveBattleRecord(record));
-    syncBattleIfSignedIn(record);
+
+    const isEmptyAbortedRun =
+      finalBattle.status === "aborted" && finalBattle.turns_count === 0 && masteryPercent === 0;
+
+    if (!isEmptyAbortedRun) {
+      setHistory(saveBattleRecord(record));
+      syncBattleIfSignedIn(record);
+    }
 
     if (gauntlet) {
       const updatedResults = [...gauntlet.results, record];
@@ -494,6 +504,39 @@ export default function App() {
     setView("debrief");
   };
 
+  const handleDeleteBoss = (bossId: string) => {
+    const next = deleteBossCard(bossId);
+    setSavedBosses(next);
+    if (activeBoss?.boss_id === bossId) {
+      setActiveBoss(next[0] ?? null);
+    }
+    const current = auth.currentUser;
+    if (current && current.emailVerified) {
+      void deleteRemoteBossCard(current.uid, bossId).catch(() => {
+        setSyncError("Could not delete Boss from cloud.");
+      });
+    }
+  };
+
+  const handleDeleteRecord = (battleId: string) => {
+    setHistory(deleteBattleRecord(battleId));
+    if (debriefRecord?.battle.battle_id === battleId) {
+      setDebriefRecord(null);
+    }
+    const current = auth.currentUser;
+    if (current && current.emailVerified) {
+      void deleteRemoteBattleRecord(current.uid, battleId).catch(() => {
+        setSyncError("Could not delete battle record from cloud.");
+      });
+    }
+  };
+
+  const handleStudyBoss = (boss: BossCard) => {
+    setActiveBoss(boss);
+    setRubricTab("study");
+    setView("rubric");
+  };
+
   const prebuiltBosses = getPrebuiltBosses(language, userGender ?? undefined);
   const gauntletLabel = gauntlet
     ? `Gauntlet ${gauntlet.currentIndex + 1}/${gauntlet.bosses.length}`
@@ -502,7 +545,7 @@ export default function App() {
   const navItems: Array<{ id: ViewName; label: string }> = [
     { id: "summon", label: "Summon" },
     { id: "arena", label: "Arena" },
-    { id: "rubric", label: "Rubric" },
+    { id: "rubric", label: "Learn" },
     { id: "history", label: "History" },
   ];
 
@@ -599,6 +642,7 @@ export default function App() {
             error={summonError}
             onSummon={handleSummon}
             onTailorBoss={(boss, gender) => void handleTailorBoss(boss, gender)}
+            onStudyBoss={handleStudyBoss}
             onStartBattle={(boss) => void handleStartBattle(boss)}
           />
         )}
@@ -627,6 +671,7 @@ export default function App() {
               onVoiceIdChange={handleVoiceIdChange}
               error={summonError}
               starting={startingBattle}
+              onStudyBoss={handleStudyBoss}
               onStartBattle={(boss) => void handleStartBattle(boss)}
               onGoSummon={() => setView("summon")}
             />
@@ -637,6 +682,9 @@ export default function App() {
             boss={activeBoss}
             userGender={userGender}
             onUserGenderChange={handleUserGenderChange}
+            bilingualTerms={bilingualTerms}
+            coachingStyle={coachingStyle}
+            initialTab={rubricTab}
             tailoring={tailoring}
             error={summonError}
             onTailorBoss={(boss, gender) => void handleTailorBoss(boss, gender)}
@@ -663,6 +711,8 @@ export default function App() {
               setDebriefRecord(record);
               setView("debrief");
             }}
+            onDeleteBoss={handleDeleteBoss}
+            onDeleteRecord={handleDeleteRecord}
             onGoSummon={() => setView("summon")}
           />
         )}
@@ -672,6 +722,7 @@ export default function App() {
             record={debriefRecord}
             gauntlet={gauntlet}
             onNextGauntletBoss={handleNextGauntletBoss}
+            onStudyBoss={handleStudyBoss}
             onRematch={() => void startBattleWithBoss(debriefRecord.boss, false)}
             onRematchWeakSpots={handleRematchWeakSpots}
             onNewBoss={() => {
@@ -730,82 +781,11 @@ export default function App() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setShowCardModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-elevated"
-            >
-              <ImageIcon className="h-3.5 w-3.5 text-accent" />
-              Thumbnail (560×280)
-            </button>
             <span className="text-xs text-ink-muted">Background theme</span>
             <ThemePicker value={theme} onChange={handleThemeChange} compact />
           </div>
         </div>
       </footer>
-
-      {showCardModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Project Card and Thumbnail Preview"
-          onClick={() => setShowCardModal(false)}
-        >
-          <div
-            className="w-full max-w-[640px] rounded-xl border border-line-strong bg-surface p-5 shadow-2xl sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="font-display text-lg font-semibold text-ink">
-                  Card &amp; Thumbnail Image
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  Exact dimensions: 560 × 280 px (2:1 aspect ratio)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCardModal(false)}
-                aria-label="Close thumbnail preview"
-                className="rounded-lg border border-line-strong p-1.5 text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="overflow-hidden rounded-lg border border-line bg-canvas">
-              <img
-                src="/socratic-rpg-thumbnail-560x280.png?v=2"
-                alt="Socratic RPG 560x280 card and thumbnail"
-                width={560}
-                height={280}
-                className="mx-auto block h-auto w-full max-w-[560px]"
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
-              <a
-                href="/socratic-rpg-thumbnail-560x280.jpg?v=2"
-                download="socratic-rpg-thumbnail-560x280.jpg"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-elevated"
-              >
-                <Download className="h-3.5 w-3.5 text-accent" />
-                Download JPG (560×280)
-              </a>
-              <a
-                href="/socratic-rpg-thumbnail-560x280.png?v=2"
-                download="socratic-rpg-thumbnail-560x280.png"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download PNG (560×280)
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

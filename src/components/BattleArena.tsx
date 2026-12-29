@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   Flag,
+  GraduationCap,
   HelpCircle,
   Loader2,
   Mic,
@@ -19,6 +20,7 @@ import {
   LANGUAGE_META,
   type BattleState,
   type BossCard,
+  type ConceptLesson,
   type DifficultyMode,
   type SketchFeedback,
   type TranscriptMessage,
@@ -30,6 +32,7 @@ import {
 } from "../lib/audio.ts";
 import { BossPortrait } from "./BossPortrait.tsx";
 import { SketchModal } from "./SketchModal.tsx";
+import { ConceptLessonCard } from "./StudyGuidePanel.tsx";
 
 interface BattleArenaProps {
   boss: BossCard;
@@ -70,6 +73,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   ]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [explaining, setExplaining] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sketchOpen, setSketchOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(diffCfg.battleSeconds);
@@ -162,6 +167,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       sketchAttached?: boolean;
       sketchPreviewDataUrl?: string;
       sketchFeedback?: SketchFeedback;
+      lesson?: ConceptLesson;
     }
   ) => {
     setMessages((prev) => {
@@ -170,7 +176,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         prev.length > 0 &&
         prev[prev.length - 1].role === role &&
         !prev[prev.length - 1].sketchAttached &&
-        !prev[prev.length - 1].sketchFeedback
+        !prev[prev.length - 1].sketchFeedback &&
+        !prev[prev.length - 1].lesson
       ) {
         const copy = prev.slice();
         copy[copy.length - 1] = {
@@ -189,6 +196,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           sketchAttached: options?.sketchAttached,
           sketchPreviewDataUrl: options?.sketchPreviewDataUrl,
           sketchFeedback: options?.sketchFeedback,
+          lesson: options?.lesson,
         },
       ];
     });
@@ -456,6 +464,42 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     void sendTurn({ message: cleaned });
   };
 
+  const handleExplainConcept = async () => {
+    setError(null);
+    const target = boss.rubric_concepts.find(
+      (c) => (battle.concepts_mastered[c.concept_id]?.damage_dealt ?? 0) < c.max_damage
+    ) ?? boss.rubric_concepts[0];
+    if (!target || explaining) return;
+
+    setExplaining(true);
+    try {
+      const res = await fetch("/api/battles/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          boss,
+          battle,
+          conceptId: target.concept_id,
+          bilingualTerms,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Could not load explanation.");
+      }
+      const lesson = data.lesson as ConceptLesson;
+      appendMessage(
+        "system",
+        `Study break (no shield lost): Read the explanation below, then try explaining it in your own words to attack ${boss.boss_name}.`,
+        { lesson }
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load explanation.");
+    } finally {
+      setExplaining(false);
+    }
+  };
+
   const handleEndBattle = async () => {
     stopVoiceSession();
     try {
@@ -576,14 +620,43 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               Bilingual terms: {bilingualTerms ? "On" : "Off"}
             </button>
 
-            <button
-              type="button"
-              onClick={handleEndBattle}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
-            >
-              <Flag className="h-3.5 w-3.5" />
-              End Battle
-            </button>
+            {confirmLeave ? (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-danger/45 bg-danger/10 px-2.5 py-1.5 text-xs">
+                <span className="font-medium text-ink">No answers yet. Leave?</span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmLeave(false)}
+                  className="rounded-md border border-line-strong bg-surface px-2 py-1 font-medium text-ink hover:bg-elevated"
+                >
+                  Stay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmLeave(false);
+                    void handleEndBattle();
+                  }}
+                  className="rounded-md bg-danger px-2 py-1 font-semibold text-white hover:bg-danger-hover"
+                >
+                  Leave
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (battle.turns_count === 0 && battle.status === "active") {
+                    setConfirmLeave(true);
+                  } else {
+                    void handleEndBattle();
+                  }
+                }}
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                End Battle
+              </button>
+            )}
           </div>
         </div>
 
@@ -703,6 +776,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   ? `Ask for Hint (${hintsRemaining} left)`
                   : "No Hints Left"}
               </button>
+
+              <button
+                type="button"
+                disabled={explaining || battle.status !== "active"}
+                onClick={() => void handleExplainConcept()}
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-accent/45 bg-accent/10 px-3.5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-accent/20 disabled:opacity-45"
+              >
+                {explaining ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                ) : (
+                  <GraduationCap className="h-4 w-4 text-accent" />
+                )}
+                {explaining ? "Explaining..." : "Explain This"}
+              </button>
             </div>
 
             {voiceConnected && (
@@ -779,13 +866,32 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   >
                     <p
                       className={`mb-1 text-xs font-medium ${
-                        msg.role === "boss" ? "text-accent" : "text-success"
+                        msg.role === "boss"
+                          ? "text-accent"
+                          : msg.role === "system"
+                          ? "text-accent"
+                          : "text-success"
                       }`}
                     >
-                      {msg.role === "boss" ? boss.boss_name : "You"}
+                      {msg.role === "boss"
+                        ? boss.boss_name
+                        : msg.role === "system"
+                        ? "Study Tutor"
+                        : "You"}
                       {msg.sketchAttached ? " · Diagram attached" : ""}
                     </p>
                     <p className="whitespace-pre-wrap">{msg.text}</p>
+
+                    {msg.lesson && (
+                      <div className="mt-3">
+                        <ConceptLessonCard
+                          lesson={msg.lesson}
+                          boss={boss}
+                          coachingStyle={battle.coaching_style || "rival"}
+                          compact
+                        />
+                      </div>
+                    )}
 
                     {msg.sketchPreviewDataUrl && (
                       <div className="mt-2.5 overflow-hidden rounded-lg border border-line bg-canvas p-1.5">

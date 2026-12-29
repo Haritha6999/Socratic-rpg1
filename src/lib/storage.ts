@@ -159,3 +159,57 @@ export function saveBattleRecord(record: SavedBattleRecord): SavedBattleRecord[]
   }
   return next;
 }
+
+export function deleteBossCard(bossId: string): BossCard[] {
+  const next = loadSavedBosses().filter((b) => b.boss_id !== bossId);
+  try {
+    localStorage.setItem(BOSSES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+export function deleteBattleRecord(battleId: string): SavedBattleRecord[] {
+  const next = loadBattleHistory().filter((r) => r.battle.battle_id !== battleId);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+const STUDY_GUIDES_KEY = "socratic_rpg_study_guides_v1";
+
+export function loadStudyGuide(
+  bossId: string,
+  language: string,
+  bilingualTerms: boolean
+): import("../../shared/types.ts").StudyGuide | null {
+  try {
+    const raw = localStorage.getItem(STUDY_GUIDES_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, import("../../shared/types.ts").StudyGuide>;
+    const key = `${bossId}::${language}::${bilingualTerms ? "bi" : "mono"}`;
+    return map[key] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStudyGuide(guide: import("../../shared/types.ts").StudyGuide): void {
+  try {
+    const raw = localStorage.getItem(STUDY_GUIDES_KEY);
+    const map = raw
+      ? (JSON.parse(raw) as Record<string, import("../../shared/types.ts").StudyGuide>)
+      : {};
+    const key = `${guide.boss_id}::${guide.language}::${guide.bilingual_terms ? "bi" : "mono"}`;
+    map[key] = guide;
+    const entries = Object.entries(map).slice(-12);
+    localStorage.setItem(STUDY_GUIDES_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+

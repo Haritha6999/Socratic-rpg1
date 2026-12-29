@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Download, Play, RotateCcw, Swords, Target } from "lucide-react";
+import { Download, Play, RotateCcw, Swords, Target, Trash2 } from "lucide-react";
 import {
   DIFFICULTY_META,
   LANGUAGE_META,
@@ -17,6 +17,8 @@ interface HistoryViewProps {
   onStartGauntlet: (bosses: BossCard[]) => void;
   onRematchWeakSpots: (record: SavedBattleRecord) => void;
   onViewDebrief: (record: SavedBattleRecord) => void;
+  onDeleteBoss: (bossId: string) => void;
+  onDeleteRecord: (battleId: string) => void;
   onGoSummon: () => void;
 }
 
@@ -28,6 +30,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onStartGauntlet,
   onRematchWeakSpots,
   onViewDebrief,
+  onDeleteBoss,
+  onDeleteRecord,
   onGoSummon,
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -183,6 +187,15 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <Play className="h-3 w-3 fill-current" />
                       Rematch
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteBoss(boss.boss_id)}
+                      title="Delete saved Boss"
+                      aria-label={`Delete ${boss.boss_name}`}
+                      className="inline-flex items-center justify-center rounded-lg border border-line-strong p-1.5 text-ink-muted transition-colors hover:border-danger/50 hover:text-danger"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -253,6 +266,15 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         className="inline-flex items-center justify-center rounded-lg border border-line-strong p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
                       >
                         <Download className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteRecord(record.battle.battle_id)}
+                        title="Delete battle record"
+                        aria-label={`Delete battle record for ${record.boss.boss_name}`}
+                        className="inline-flex items-center justify-center rounded-lg border border-line-strong p-1.5 text-ink-muted transition-colors hover:border-danger/50 hover:text-danger"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>

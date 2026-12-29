@@ -1,5 +1,5 @@
 import React from "react";
-import { Play, Plus } from "lucide-react";
+import { BookOpen, Play, Plus } from "lucide-react";
 import {
   LANGUAGE_META,
   type BossCard,
@@ -23,6 +23,7 @@ interface ArenaLobbyProps {
   onVoiceIdChange: (voiceId: BossVoiceId) => void;
   error: string | null;
   starting: boolean;
+  onStudyBoss: (boss: BossCard) => void;
   onStartBattle: (boss: BossCard) => void;
   onGoSummon: () => void;
 }
@@ -40,6 +41,7 @@ export const ArenaLobby: React.FC<ArenaLobbyProps> = ({
   onVoiceIdChange,
   error,
   starting,
+  onStudyBoss,
   onStartBattle,
   onGoSummon,
 }) => {
@@ -113,15 +115,25 @@ export const ArenaLobby: React.FC<ArenaLobbyProps> = ({
               <p className="rounded-lg border border-line bg-canvas p-4 font-display text-base leading-relaxed text-ink">
                 &ldquo;{activeBoss.opening_riddle}&rdquo;
               </p>
-              <button
-                type="button"
-                disabled={starting}
-                onClick={() => onStartBattle(activeBoss)}
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-danger px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-danger-hover disabled:opacity-50"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                {starting ? "Starting..." : "Start Battle"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onStudyBoss(activeBoss)}
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-accent/50 bg-accent/10 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-accent/20"
+                >
+                  <BookOpen className="h-4 w-4 text-accent" />
+                  Study First
+                </button>
+                <button
+                  type="button"
+                  disabled={starting}
+                  onClick={() => onStartBattle(activeBoss)}
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-danger px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-danger-hover disabled:opacity-50"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  {starting ? "Starting..." : "Start Battle"}
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -152,15 +164,25 @@ export const ArenaLobby: React.FC<ArenaLobbyProps> = ({
               <p className="mt-2 line-clamp-3 flex-1 text-sm leading-relaxed text-ink">
                 &ldquo;{boss.opening_riddle}&rdquo;
               </p>
-              <button
-                type="button"
-                disabled={starting}
-                onClick={() => onStartBattle(boss)}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                {starting ? "Starting..." : "Enter Arena"}
-              </button>
+              <div className="mt-4 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onStudyBoss(boss)}
+                  className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong bg-canvas px-3 py-2.5 text-xs font-semibold text-ink transition-colors hover:bg-elevated"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-accent" />
+                  Study
+                </button>
+                <button
+                  type="button"
+                  disabled={starting}
+                  onClick={() => onStartBattle(boss)}
+                  className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  {starting ? "Starting..." : "Enter Arena"}
+                </button>
+              </div>
             </article>
           ))}
         </div>

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { ArrowRight, FileUp, Loader2, Play, Upload } from "lucide-react";
+import { ArrowRight, BookOpen, FileUp, Loader2, Play, Upload } from "lucide-react";
 import {
   GENDER_META,
   LANGUAGE_META,
@@ -47,6 +47,7 @@ interface SummonViewProps {
     userGender: UserGender;
   }) => void;
   onTailorBoss: (boss: BossCard, gender: UserGender) => void;
+  onStudyBoss: (boss: BossCard) => void;
   onStartBattle: (boss: BossCard) => void;
 }
 
@@ -72,6 +73,7 @@ export const SummonView: React.FC<SummonViewProps> = ({
   error,
   onSummon,
   onTailorBoss,
+  onStudyBoss,
   onStartBattle,
 }) => {
   const [title, setTitle] = useState(samples[0]?.title || "Laws of Thermodynamics & Entropy");
@@ -498,14 +500,24 @@ export const SummonView: React.FC<SummonViewProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onStartBattle(activeBoss)}
-                className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-danger px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-danger-hover"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Start Battle
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onStudyBoss(activeBoss)}
+                  className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-accent/50 bg-accent/10 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-accent/20"
+                >
+                  <BookOpen className="h-4 w-4 text-accent" />
+                  Study First
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartBattle(activeBoss)}
+                  className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-danger px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-danger-hover"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Start Battle
+                </button>
+              </div>
             </div>
           ) : (
             <div className="mt-5">
@@ -524,19 +536,19 @@ export const SummonView: React.FC<SummonViewProps> = ({
               <div className="mt-5 rounded-lg border border-line bg-canvas p-4">
                 <p className="text-sm font-medium text-ink">Ready to summon</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                  Select one of the study packs on the left or upload your own PDF, then click
-                  Create Boss. Your Boss persona, opening riddle, and grading rubric will appear
-                  here.
+                  Pick a study pack on the left, paste notes, or upload a PDF, text/Markdown file,
+                  or handwritten note photo, then click Create Boss. Use Study First to learn with
+                  character-guided lessons and diagrams before stepping into battle.
                 </p>
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4 text-xs text-ink-muted">
                 <div>
                   <p className="font-mono text-sm font-medium text-ink">01</p>
-                  <p className="mt-1">Voice barge-in combat</p>
+                  <p className="mt-1">Visual Study Mode</p>
                 </div>
                 <div>
                   <p className="font-mono text-sm font-medium text-ink">02</p>
-                  <p className="mt-1">Live sketch checks</p>
+                  <p className="mt-1">Voice &amp; sketch duels</p>
                 </div>
                 <div>
                   <p className="font-mono text-sm font-medium text-ink">03</p>

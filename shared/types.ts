@@ -67,6 +67,28 @@ export interface SketchFeedback {
   next_step: string;
 }
 
+export interface ConceptLesson {
+  concept_id: string;
+  title: string;
+  plain_summary: string;
+  character_narration?: string;
+  visual_prompt?: string;
+  step_by_step: string[];
+  analogy: string;
+  worked_example: string;
+  common_mistake: string;
+  quick_check: string;
+}
+
+export interface StudyGuide {
+  boss_id: string;
+  language: LanguageCode;
+  bilingual_terms: boolean;
+  overview: string;
+  lessons: ConceptLesson[];
+  generated_at: string;
+}
+
 export interface TranscriptMessage {
   id: string;
   role: "student" | "boss" | "system";
@@ -75,6 +97,7 @@ export interface TranscriptMessage {
   sketchAttached?: boolean;
   sketchPreviewDataUrl?: string;
   sketchFeedback?: SketchFeedback;
+  lesson?: ConceptLesson;
 }
 
 export interface BattleState {
