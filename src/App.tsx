@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Cloud, CloudOff, Loader2, LogOut } from "lucide-react";
+import { Cloud, CloudOff, Download, Loader2, LogOut, Play, X } from "lucide-react";
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -130,6 +130,7 @@ export default function App() {
   const [startingBattle, setStartingBattle] = useState(false);
   const [summonError, setSummonError] = useState<string | null>(null);
   const [rubricTab, setRubricTab] = useState<"rubric" | "study" | "quiz">("study");
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   // Firebase Auth & Cloud Sync state
   const [authReady, setAuthReady] = useState(false);
@@ -792,6 +793,14 @@ export default function App() {
         <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
             <p className="text-xs text-ink-muted">Socratic RPG · The Living Boss Battle</p>
+            <button
+              type="button"
+              onClick={() => setShowDemoModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-elevated"
+            >
+              <Play className="h-3 w-3 fill-current text-accent" />
+              Watch Demo
+            </button>
             {authReady && (
               <div className="flex items-center gap-2 border-l border-line pl-4">
                 {user ? (
@@ -840,6 +849,59 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {showDemoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Socratic RPG Demo Video"
+          onClick={() => setShowDemoModal(false)}
+        >
+          <div
+            className="w-full max-w-[920px] rounded-2xl border border-line-strong bg-surface p-4 shadow-2xl sm:p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-ink">
+                  Socratic RPG — Live Demo Video
+                </h2>
+                <p className="text-xs text-ink-muted">
+                  1 min 51 sec · 1280×720 HD with narration
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href="/socratic-rpg-demo.mp4"
+                  download="socratic-rpg-demo.mp4"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-ink hover:bg-accent-hover"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download MP4
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoModal(false)}
+                  aria-label="Close demo video"
+                  className="rounded-lg border border-line-strong p-1.5 text-ink-muted hover:bg-elevated hover:text-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <video
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              poster="/socratic-rpg-thumbnail-560x280.png"
+              src="/socratic-rpg-demo.mp4"
+              className="aspect-video w-full rounded-xl border border-line bg-black"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
